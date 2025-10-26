@@ -1,0 +1,774 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Space Dodger — Advanced</title>
+  <style>
+    :root{
+      --bg: #ffffff;
+      --card: #f6f7fb;
+      --accent: #06b6d4;
+      --danger: #ef4444;
+      --text: #0b1220;
+      --glass: rgba(11,18,32,0.06);
+    }
+    *{box-sizing:border-box}
+    html,body{height:100%;margin:0;font-family:Inter,ui-sans-serif,system-ui,Segoe UI,Roboto,"Helvetica Neue",Arial;color:var(--text);background:linear-gradient(180deg,#ffffff,#f1f5f9)}
+    .wrap{min-height:100%;display:flex;align-items:center;justify-content:center;padding:20px}
+    .game-ui{
+      width:100%;max-width:1100px;background:var(--card);border-radius:14px;box-shadow:0 10px 30px rgba(2,6,23,0.08);
+      overflow:hidden;display:grid;grid-template-columns:360px 1fr;
+    }
+    .side{
+      padding:18px;background:linear-gradient(180deg,rgba(6,182,212,0.06),transparent);
+      display:flex;flex-direction:column;gap:12px;
+    }
+    .title{font-weight:800;font-size:1.2rem}
+    .stat{background:var(--glass);padding:12px;border-radius:10px;display:flex;justify-content:space-between;align-items:center}
+    .controls{display:flex;gap:8px;flex-wrap:wrap}
+    .btn{
+      border:0;padding:10px 12px;border-radius:10px;cursor:pointer;font-weight:700;letter-spacing:0.3px;
+      background:linear-gradient(180deg,#06b6d4,#0891b2);color:white;
+      box-shadow:0 6px 12px rgba(6,182,212,0.14);
+    }
+    .btn.ghost{background:transparent;color:var(--text);box-shadow:none;border:1px solid rgba(11,18,32,0.06)}
+    .small{font-size:0.85rem;padding:8px 10px}
+    .note{font-size:0.82rem;opacity:0.8}
+    .stage {
+      position:relative; background:linear-gradient(0deg,#06121a 0%, #0b1620 60%); overflow:hidden;
+      display:flex;align-items:center;justify-content:center;
+    }
+    canvas{display:block;width:100%;height:100%}
+    .hud{position:absolute;left:12px;top:12px;color:white;font-weight:800;display:flex;gap:10px;backdrop-filter:blur(6px);
+      background:rgba(3,7,11,0.2);padding:8px;border-radius:8px;font-size:0.95rem;}
+    .center-msg{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);color:white;text-align:center;
+      background:linear-gradient(180deg,rgba(3,7,11,0.32),rgba(3,7,11,0.18));padding:18px;border-radius:10px;}
+    .center-msg h2{margin-bottom:8px;font-size:1.25rem}
+    .touch-ctrl{display:none;gap:10px;justify-content:center;margin-top:8px;}
+    .touch-ctrl button{padding:12px 18px;border-radius:12px;border:0;background:rgba(255,255,255,0.06);color:white;font-weight:800}
+    .power-list{display:flex;gap:8px;flex-wrap:wrap}
+    .power{background:#fff;padding:8px;border-radius:8px;font-weight:800;color:#0b1220}
+    .leaderboard{max-height:200px;overflow:auto;padding:8px;background:rgba(255,255,255,0.85);border-radius:8px}
+    .mutebtn{background:transparent;border:1px solid rgba(11,18,32,0.06);padding:8px;border-radius:8px;font-weight:800}
+    @media (max-width:960px){
+      .game-ui{grid-template-columns:1fr}
+      .side{order:2;padding:14px;flex-direction:row;flex-wrap:wrap;gap:10px}
+      .touch-ctrl{display:flex;position:absolute;left:50%;transform:translateX(-50%);bottom:18px;z-index:30}
+      .stage{min-height:420px}
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="game-ui" role="application" aria-label="Space Dodger game">
+      <div class="side" aria-hidden="false">
+        <div>
+          <div class="title">Space Dodger — Advanced</div>
+          <div class="note">Hindari asteroid, kumpulkan power-up, dan raih skor tertinggi!</div>
+        </div>
+
+        <div class="stat">
+          <div>
+            <div style="font-weight:700">Skor</div>
+            <div id="score" style="font-size:1.2rem;font-weight:900">0</div>
+          </div>
+          <div>
+            <div style="font-weight:700">Level</div>
+            <div id="level" style="font-size:1.2rem;font-weight:900">1</div>
+          </div>
+        </div>
+
+        <div class="stat">
+          <div>
+            <div style="font-weight:700">Nyawa</div>
+            <div id="lives" style="font-size:1.2rem;font-weight:900">3</div>
+          </div>
+          <div>
+            <div style="font-weight:700">Waktu</div>
+            <div id="time" style="font-size:1.2rem;font-weight:900">00:00</div>
+          </div>
+        </div>
+
+        <div class="controls">
+          <button id="startBtn" class="btn">Mulai</button>
+          <button id="pauseBtn" class="btn ghost small">Pause</button>
+          <button id="restartBtn" class="btn ghost small">Restart</button>
+          <button id="muteBtn" class="mutebtn">🔊 On</button>
+        </div>
+
+        <div style="margin-top:8px;">
+          <div style="font-weight:800;margin-bottom:6px">Power-ups Aktif</div>
+          <div id="activePowers" class="power-list">
+            <div class="power" id="p-shield">Shield: 0</div>
+            <div class="power" id="p-slow">Slow: 0</div>
+            <div class="power" id="p-heal">Heal: 0</div>
+          </div>
+        </div>
+
+        <div style="margin-top:10px;">
+          <div style="font-weight:800;margin-bottom:6px">Leaderboard (Top 5)</div>
+          <div class="leaderboard" id="leaderboard">
+            <div style="opacity:0.6">Belum ada skor — mainkan game untuk menyimpan skor!</div>
+          </div>
+        </div>
+
+        <div style="margin-top:auto;">
+          <div style="font-weight:800;margin-bottom:6px">Kontrol</div>
+          <div class="note">Keyboard: ← / → atau A / D. Tembak: Spasi. Mobile: tekan tombol sentuh.</div>
+          <div style="margin-top:10px;font-size:0.85rem;color:#3b3b3b">Fitur: power-up (Shield, Slow, Heal), suara, leaderboard.</div>
+        </div>
+      </div>
+
+      <div class="stage" id="stage" aria-live="polite">
+        <canvas id="game"></canvas>
+
+        <div class="hud" id="hud">
+          <div id="hudScore">Score: 0</div>
+          <div id="hudLevel">Lv: 1</div>
+        </div>
+
+        <div class="center-msg" id="overlay" style="display:block">
+          <h2>Space Dodger — Advanced</h2>
+          <p>Tekan <strong>Mulai</strong> atau spasi untuk bermain</p>
+          <div class="footer-note">Kumpulkan power-up untuk bertahan lebih lama!</div>
+        </div>
+
+        <div class="touch-ctrl" id="touchCtrl" aria-hidden="true">
+          <button id="leftTouch">◀</button>
+          <button id="shootTouch">▲</button>
+          <button id="rightTouch">▶</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+  /* ------------------- Audio (WebAudio simple) ------------------- */
+  const audioCtx = (typeof AudioContext !== 'undefined') ? new AudioContext() : null;
+  let audioEnabled = true;
+  function beep(freq=440, time=0.06, type='sine', vol=0.15){
+    if(!audioCtx || !audioEnabled) return;
+    const o = audioCtx.createOscillator();
+    const g = audioCtx.createGain();
+    o.type = type;
+    o.frequency.value = freq;
+    g.gain.value = vol;
+    o.connect(g); g.connect(audioCtx.destination);
+    o.start();
+    g.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime + time);
+    o.stop(audioCtx.currentTime + time + 0.02);
+  }
+  function playPickup(){ beep(880,0.08,'sawtooth',0.12) }
+  function playHit(){ beep(120,0.14,'triangle',0.18) }
+  function playShoot(){ beep(1200,0.04,'sine',0.07) }
+  function playLevel(){ beep(680,0.14,'sine',0.12) }
+
+  document.getElementById('muteBtn').addEventListener('click', ()=>{
+    audioEnabled = !audioEnabled;
+    document.getElementById('muteBtn').textContent = audioEnabled ? '🔊 On' : '🔇 Off';
+    if(audioEnabled && audioCtx && audioCtx.state === 'suspended') audioCtx.resume();
+  });
+
+  /* ------------------- Canvas & Resize ------------------- */
+  const canvas = document.getElementById('game');
+  const ctx = canvas.getContext('2d', { alpha: false });
+  let W=800, H=600;
+  function resizeCanvas(){
+    const stage = document.getElementById('stage');
+    const rect = stage.getBoundingClientRect();
+    W = Math.max(320, Math.floor(rect.width));
+    H = Math.max(320, Math.floor(rect.height));
+    canvas.width = W * devicePixelRatio;
+    canvas.height = H * devicePixelRatio;
+    canvas.style.width = rect.width + 'px';
+    canvas.style.height = rect.height + 'px';
+    ctx.setTransform(devicePixelRatio,0,0,devicePixelRatio,0,0);
+  }
+  window.addEventListener('resize', resizeCanvas);
+  resizeCanvas();
+
+  /* ------------------- State ------------------- */
+  const state = {
+    running:false, paused:false,
+    score:0, level:1, lives:3, time:0,
+    speedMultiplier:1, asteroids:[], bullets:[], powerups:[],
+    player:null, keys:{}, lastTime:0, lastSpawn:0, spawnInterval:1200
+  };
+
+  /* ------------------- Player ------------------- */
+  class Player {
+    constructor(){
+      this.w=48; this.h=32;
+      this.x=W/2 - this.w/2; this.y=H - this.h - 18;
+      this.speed=360; this.color='#00e5ff'; this.cooldown=0;
+      this.shield = 0; // counts of shield powerups active
+    }
+    update(dt){
+      let vx=0;
+      if(state.keys['ArrowLeft']||state.keys['a']) vx -=1;
+      if(state.keys['ArrowRight']||state.keys['d']) vx +=1;
+      this.x += vx * this.speed * dt;
+      this.x = Math.max(6, Math.min(W - this.w - 6, this.x));
+      if(this.cooldown>0) this.cooldown -= dt*1000;
+    }
+    draw(){
+      ctx.save();
+      ctx.translate(this.x + this.w/2, this.y + this.h/2);
+      ctx.beginPath();
+      ctx.moveTo(0, -this.h/2);
+      ctx.lineTo(this.w/2, this.h/2);
+      ctx.lineTo(-this.w/2, this.h/2);
+      ctx.closePath();
+      ctx.fillStyle = this.color; ctx.fill();
+      // cockpit
+      ctx.beginPath(); ctx.arc(0,0,6,0,Math.PI*2); ctx.fillStyle='#082a2b'; ctx.fill();
+      // shield ring if active
+      if(this.shield>0){
+        ctx.beginPath();
+        ctx.arc(0,0,this.w*0.9,0,Math.PI*2);
+        ctx.strokeStyle='rgba(120,200,255,0.9)'; ctx.lineWidth=4; ctx.stroke();
+      }
+      ctx.restore();
+    }
+    shoot(){
+      if(this.cooldown > 0) return;
+      const b = { x:this.x + this.w/2 - 4, y:this.y - 8, w:8, h:12, vy:-520, color:'#fff' };
+      state.bullets.push(b);
+      this.cooldown = 260;
+      playShoot();
+    }
+  }
+
+  /* ------------------- Asteroids & Powerups ------------------- */
+  function spawnAsteroid(){
+    const size = Math.random()*28 + 18 + Math.min(30, state.level*2);
+    const x = Math.random() * (W - size - 12) + 6;
+    const y = -size;
+    const vx = (Math.random()-0.5) * 80;
+    const baseSpeed = 90 + state.level*24 + Math.random()*80;
+    const vy = baseSpeed * state.speedMultiplier;
+    const rot = Math.random()*Math.PI*2;
+    const spin = (Math.random()-0.5) * 2;
+    state.asteroids.push({x,y,vx,vy,size,rot,spin,health: Math.ceil(size/20)});
+  }
+
+  function spawnPowerup(x,y){
+    // types: shield, slow, heal
+    const types=['shield','slow','heal'];
+    const t = types[Math.floor(Math.random()*types.length)];
+    state.powerups.push({x,y,type:t,timer:0});
+  }
+
+  /* ------------------- Collisions & Utilities ------------------- */
+  function rectIntersect(a,b){
+    return !(b.x > a.x + a.w || b.x + b.w < a.x || b.y > a.y + a.h || b.y + b.h < a.y);
+  }
+
+  /* ------------------- Leaderboard (localStorage) ------------------- */
+  const LB_KEY = 'sd_leaderboard_v1';
+  function getLeaderboard(){ try{ return JSON.parse(localStorage.getItem(LB_KEY)) || []; }catch(e){return [];} }
+  function saveScoreToLeaderboard(name,score){
+    const lb = getLeaderboard();
+    lb.push({name,score:Math.floor(score),date:new Date().toISOString()});
+    lb.sort((a,b)=>b.score - a.score);
+    const top = lb.slice(0,5);
+    localStorage.setItem(LB_KEY, JSON.stringify(top));
+    renderLeaderboard();
+  }
+  function renderLeaderboard(){
+    const container = document.getElementById('leaderboard');
+    const lb = getLeaderboard();
+    container.innerHTML = '';
+    if(lb.length === 0){
+      container.innerHTML = '<div style="opacity:0.6">Belum ada skor — mainkan game untuk menyimpan skor!</div>';
+      return;
+    }
+    lb.forEach((item,i)=>{
+      const el = document.createElement('div');
+      el.style.display='flex'; el.style.justifyContent='space-between'; el.style.padding='6px 4px';
+      el.style.borderBottom = '1px dashed rgba(0,0,0,0.06)';
+      el.innerHTML = `<div style="font-weight:800">${i+1}. ${escapeHtml(item.name)}</div><div style="font-weight:900">${item.score}</div>`;
+      container.appendChild(el);
+    });
+  }
+  function escapeHtml(s){ return String(s).replace(/[&<>"']/g, c=>({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c])); }
+  renderLeaderboard();
+
+  /* ------------------- Game loop ------------------- */
+  function resetGame(){
+    state.score=0; state.level=1; state.lives=3; state.time=0; state.speedMultiplier=1;
+    state.asteroids=[]; state.bullets=[]; state.powerups=[]; state.spawnInterval=1200;
+    state.player = new Player();
+    state.running=false; state.paused=false; state.lastSpawn=0;
+    document.getElementById('overlay').style.display='block';
+    document.getElementById('overlay').innerHTML = '<h2>Space Dodger — Advanced</h2><p>Tekan Mulai atau Spasi untuk bermain</p>';
+    updateUI();
+  }
+
+  function startGame(){
+    state.running=true; state.paused=false; document.getElementById('overlay').style.display='none';
+    if(!state.player) state.player = new Player();
+    state.lastTime = performance.now();
+    if(audioCtx && audioCtx.state === 'suspended' && audioEnabled) audioCtx.resume();
+    requestAnimationFrame(loop);
+  }
+
+  function pauseGame(){
+    state.paused = !state.paused;
+    document.getElementById('pauseBtn').textContent = state.paused ? 'Resume' : 'Pause';
+    if(state.paused){
+      document.getElementById('overlay').style.display='block';
+      document.getElementById('overlay').innerHTML = '<h2>Paused</h2><p>Tekan Resume untuk melanjutkan</p>';
+    } else {
+      document.getElementById('overlay').style.display='none';
+      state.lastTime = performance.now();
+      requestAnimationFrame(loop);
+    }
+  }
+
+  function gameOver(){
+    state.running=false;
+    playHit();
+    const overlay = document.getElementById('overlay');
+    overlay.style.display='block';
+    overlay.innerHTML = `<h2>Game Over</h2>
+      <p>Skor kamu: <strong>${Math.floor(state.score)}</strong></p>
+      <p>Level: <strong>${state.level}</strong></p>
+      <div style="margin-top:10px">
+        <button id="goRestart" class="btn">Main Lagi</button>
+        <button id="saveScore" class="btn ghost small">Simpan Skor</button>
+      </div>`;
+    document.getElementById('goRestart').addEventListener('click', ()=>{
+      resetGame(); startGame();
+    });
+    document.getElementById('saveScore').addEventListener('click', ()=>{
+      const name = prompt('Masukkan nama (untuk leaderboard):', 'Player') || 'Player';
+      saveScoreToLeaderboard(name, Math.floor(state.score));
+    });
+  }
+
+  function updateUI(){
+    document.getElementById('score').textContent = Math.floor(state.score);
+    document.getElementById('level').textContent = state.level;
+    document.getElementById('lives').textContent = state.lives;
+    document.getElementById('hudScore').textContent = `Score: ${Math.floor(state.score)}`;
+    document.getElementById('hudLevel').textContent = `Lv: ${state.level}`;
+    const mm = String(Math.floor(state.time/60)).padStart(2,'0');
+    const ss = String(Math.floor(state.time%60)).padStart(2,'0');
+    document.getElementById('time').textContent = `${mm}:${ss}`;
+    document.getElementById('p-shield').textContent = `Shield: ${state.player ? state.player.shield : 0}`;
+    document.getElementById('p-slow').textContent = `Slow: ${countPowerType('slow')}`;
+    document.getElementById('p-heal').textContent = `Heal: ${countPowerType('heal')}`;
+  }
+
+  function countPowerType(type){
+    return state.powerups.filter(p => p.type === type).length;
+  }
+
+  function loop(now){
+    if(!state.running || state.paused) return;
+    const dt = Math.min(0.05, (now - state.lastTime)/1000);
+    state.lastTime = now;
+    state.time += dt;
+
+    // spawn asteroids & occasional powerups
+    if(now - state.lastSpawn > state.spawnInterval){
+      spawnAsteroid();
+      // 20% chance spawn a powerup near top randomly
+      if(Math.random() < 0.18) spawnPowerup(Math.random()*(W-60)+30, -20);
+      state.lastSpawn = now;
+      state.spawnInterval = Math.max(420, state.spawnInterval * 0.985);
+    }
+
+    // level based on score
+    const newLevel = Math.floor(state.score / 30) + 1;
+    if(newLevel !== state.level){
+      state.level = newLevel;
+      state.speedMultiplier = 1 + (state.level-1)*0.12;
+      playLevel();
+    }
+
+    // update player
+    if(state.player) state.player.update(dt);
+
+    // update bullets
+    for(let i=state.bullets.length-1;i>=0;i--){
+      const b = state.bullets[i];
+      b.y += b.vy * dt;
+      if(b.y + b.h < -40) state.bullets.splice(i,1);
+    }
+
+    // update asteroids
+    for(let i=state.asteroids.length-1;i>=0;i--){
+      const a = state.asteroids[i];
+      a.x += a.vx * dt;
+      a.y += a.vy * dt;
+      a.rot += a.spin * dt;
+      // collision with player
+      const playerRect = { x: state.player.x, y: state.player.y, w: state.player.w, h: state.player.h };
+      const asteroidRect = { x: a.x, y: a.y, w: a.size, h: a.size };
+      if(rectIntersect(playerRect, asteroidRect)){
+        // if player has shield consume it
+        if(state.player.shield > 0){
+          state.player.shield--;
+          state.asteroids.splice(i,1);
+          playPickup();
+        } else {
+          state.asteroids.splice(i,1);
+          state.lives--;
+          playHit();
+          if(state.lives <= 0) { gameOver(); return; }
+        }
+      }
+    }
+
+    // bullets vs asteroids
+    for(let i=state.asteroids.length-1;i>=0;i--){
+      const a = state.asteroids[i];
+      for(let j=state.bullets.length-1;j>=0;j--){
+        const b = state.bullets[j];
+        const astRect = { x: a.x, y: a.y, w: a.size, h: a.size };
+        const bRect = { x: b.x, y: b.y, w: b.w, h: b.h };
+        if(rectIntersect(astRect, bRect)){
+          state.bullets.splice(j,1);
+          a.health--;
+          if(a.health <= 0){
+            // maybe drop powerup on destruction
+            if(Math.random() < 0.12) spawnPowerup(a.x + a.size/2, a.y + a.size/2);
+            state.asteroids.splice(i,1);
+            state.score += Math.max(3, Math.round(a.size/10));
+            playPickup();
+          } else {
+            state.score += 1;
+          }
+          break;
+        }
+      }
+    }
+
+    // update powerups (falling)
+    for(let i=state.powerups.length-1;i>=0;i--){
+      const p = state.powerups[i];
+      p.timer += dt;
+      p.y += 110 * dt * state.speedMultiplier;
+      // collide with player -> collect
+      const pRect = { x: p.x - 12, y: p.y - 12, w: 24, h: 24 };
+      const playerRect = { x: state.player.x, y: state.player.y, w: state.player.w, h: state.player.h };
+      if(rectIntersect(pRect, playerRect)){
+        applyPowerup(p);
+        state.powerups.splice(i,1);
+        continue;
+      }
+      // off-screen remove
+      if(p.y > H + 40) state.powerups.splice(i,1);
+    }
+
+    // remove asteroids off-screen (missed)
+    for(let i=state.asteroids.length-1;i>=0;i--){
+      if(state.asteroids[i].y > H + 80){
+        state.asteroids.splice(i,1);
+        state.score = Math.max(0, state.score - 1);
+      }
+    }
+
+    // automatic small score increase
+    state.score += dt * 1.0;
+
+    render();
+    updateUI();
+    requestAnimationFrame(loop);
+  }
+
+  function applyPowerup(p){
+    if(p.type === 'shield'){
+      state.player.shield = (state.player.shield || 0) + 1;
+      playPickup();
+    } else if(p.type === 'slow'){
+      // slow effect: temporarily reduce speedMultiplier
+      const prev = state.speedMultiplier;
+      state.speedMultiplier = Math.max(0.45, prev * 0.45);
+      playPickup();
+      // after 5s restore gradually
+      setTimeout(()=>{ state.speedMultiplier = prev; }, 5000);
+    } else if(p.type === 'heal'){
+      state.lives = Math.min(5, state.lives + 1);
+      playPickup();
+    }
+  }
+
+  /* ------------------- Rendering ------------------- */
+  const starLayers = generateStars();
+  function generateStars(){
+    const layers = [];
+    for(let L=0;L<3;L++){
+      const arr=[];
+      const count = 30 + L*20;
+      for(let i=0;i<count;i++){
+        arr.push({ x: Math.random()*W, y: Math.random()*H, r: Math.random()*(L+1)+0.2, speed: (L+1)*0.08 });
+      }
+      layers.push(arr);
+    }
+    return layers;
+  }
+
+  function drawStars(){
+    for(let i=0;i<starLayers.length;i++){
+      const layer = starLayers[i];
+      ctx.fillStyle = 'rgba(255,255,255,'+(0.08 + i*0.03)+')';
+      layer.forEach(s=>{
+        s.y += s.speed * state.speedMultiplier;
+        if(s.y > H) s.y = 0;
+        roundCircle(ctx, s.x, s.y, s.r);
+      });
+    }
+  }
+
+  function drawAsteroid(a){
+    ctx.save();
+    ctx.translate(a.x + a.size/2, a.y + a.size/2);
+    ctx.rotate(a.rot);
+    ctx.beginPath();
+    ctx.arc(0,0,a.size/2,0,Math.PI*2);
+    ctx.fillStyle = '#8b6b4a';
+    ctx.fill();
+    // craters/shading
+    ctx.fillStyle = 'rgba(0,0,0,0.08)';
+    ctx.beginPath(); ctx.ellipse(-a.size*0.12, -a.size*0.05, a.size*0.18, a.size*0.12, 0,0,Math.PI*2); ctx.fill();
+    ctx.beginPath(); ctx.ellipse(a.size*0.18, a.size*0.12, a.size*0.08, a.size*0.05, 0,0,Math.PI*2); ctx.fill();
+    // health arc
+    const hPct = Math.max(0, Math.min(1, a.health / Math.ceil(a.size/20)));
+    ctx.beginPath();
+    ctx.arc(0,0,a.size/2 + 3, -Math.PI/2, -Math.PI/2 + Math.PI*2*hPct);
+    ctx.strokeStyle = hPct>0.5 ? '#a3e635' : (hPct>0.2 ? '#f59e0b' : '#ef4444');
+    ctx.lineWidth = 3; ctx.stroke();
+    ctx.restore();
+  }
+
+  function drawPowerup(p){
+    ctx.save();
+    ctx.translate(p.x, p.y);
+    ctx.beginPath();
+    ctx.arc(0,0,10,0,Math.PI*2);
+    if(p.type === 'shield') ctx.fillStyle = '#7dd3fc';
+    else if(p.type === 'slow') ctx.fillStyle = '#fcd34d';
+    else ctx.fillStyle = '#86efac';
+    ctx.fill();
+    ctx.fillStyle = '#0008';
+    ctx.font = '12px sans-serif'; ctx.textAlign='center'; ctx.textBaseline='middle';
+    ctx.fillText(p.type[0].toUpperCase(),0,0);
+    ctx.restore();
+  }
+
+  function render(){
+    ctx.fillStyle = '#03131a'; ctx.fillRect(0,0,W,H);
+    drawStars();
+    // draw powerups
+    for(const p of state.powerups) drawPowerup(p);
+    // draw asteroids
+    for(const a of state.asteroids) drawAsteroid(a);
+    // draw bullets
+    for(const b of state.bullets){
+      ctx.fillStyle = b.color; roundRect(ctx,b.x,b.y,b.w,b.h,3,true,false);
+    }
+    // draw player
+    if(state.player) state.player.draw();
+    // top glow
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.fillStyle = 'rgba(0,200,220,0.04)';
+    ctx.fillRect(0,0,W,40);
+    ctx.globalCompositeOperation = 'source-over';
+  }
+
+  function roundRect(ctx,x,y,w,h,r,fill,stroke){
+    if(r===undefined) r=6;
+    ctx.beginPath();
+    ctx.moveTo(x+r,y);
+    ctx.arcTo(x+w,y,x+w,y+h,r);
+    ctx.arcTo(x+w,y+h,x,y+h,r);
+    ctx.arcTo(x,y+h,x,y,r);
+    ctx.arcTo(x,y,x+w,y,r);
+    ctx.closePath();
+    if(fill) ctx.fill();
+    if(stroke) ctx.stroke();
+  }
+  function roundCircle(ctx,x,y,r){ ctx.beginPath(); ctx.arc(x,y,r,0,Math.PI*2); ctx.fill(); }
+
+  /* ------------------- Input ------------------- */
+  window.addEventListener('keydown', e=>{
+    if(['ArrowLeft','ArrowRight','a','d',' '].includes(e.key) || e.key === 'ArrowUp'){
+      state.keys[e.key] = true; e.preventDefault && e.preventDefault();
+    }
+    if(e.key === ' '){
+      if(!state.running) { startGame(); return; }
+      if(state.player) state.player.shoot();
+    }
+  });
+  window.addEventListener('keyup', e=>{ state.keys[e.key] = false; });
+
+  document.getElementById('startBtn').addEventListener('click', ()=>{
+    if(!state.running) startGame(); else { if(state.player) state.player.shoot(); }
+  });
+  document.getElementById('pauseBtn').addEventListener('click', ()=>{ if(state.running) pauseGame(); });
+  document.getElementById('restartBtn').addEventListener('click', ()=>{ resetGame(); });
+
+  // touch
+  const leftTouch = document.getElementById('leftTouch');
+  const rightTouch = document.getElementById('rightTouch');
+  const shootTouch = document.getElementById('shootTouch');
+  leftTouch && leftTouch.addEventListener('touchstart', ()=>{ state.keys['ArrowLeft']=true; });
+  leftTouch && leftTouch.addEventListener('touchend', ()=>{ state.keys['ArrowLeft']=false; });
+  rightTouch && rightTouch.addEventListener('touchstart', ()=>{ state.keys['ArrowRight']=true; });
+  rightTouch && rightTouch.addEventListener('touchend', ()=>{ state.keys['ArrowRight']=false; });
+  shootTouch && shootTouch.addEventListener('touchstart', ()=>{ if(state.player) state.player.shoot(); });
+
+  // overlay click to start
+  document.getElementById('overlay').addEventListener('click', ()=>{ if(!state.running) startGame(); });
+
+  /* ------------------- Init & housekeeping ------------------- */
+  resetGame();
+  // adapt stage height to viewport
+  (function setStageHeight(){
+    const stage = document.getElementById('stage');
+    function apply(){
+      const win = window.innerHeight;
+      const h = Math.max(360, win*0.66);
+      stage.style.minHeight = h + 'px';
+      resizeCanvas();
+    }
+    apply();
+    window.addEventListener('resize', apply);
+  })();
+
+  // update UI periodically whether running or not
+  setInterval(()=> updateUI(), 300);
+
+  // clean up: regenerate stars on resize
+  let resizeTimer=null;
+  window.addEventListener('resize', ()=>{
+    clearTimeout(resizeTimer);
+    resizeTimer = setTimeout(()=> {
+      for(let i=0;i<starLayers.length;i++){
+        starLayers[i].forEach(s => { s.x = Math.random()*W; s.y = Math.random()*H; });
+      }
+    }, 140);
+  });
+
+  // optional: Auto-save top score on leaving if player had score
+  window.addEventListener('beforeunload', ()=>{
+    // nothing automatic — require player to click "Simpan Skor"
+  });
+  </script>
+</body>
+</html><!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Login Permainan</title>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+      font-family: 'Poppins', sans-serif;
+    }
+
+    body {
+      background: linear-gradient(135deg, #00bcd4, #007bff);
+      height: 100vh;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+    }
+
+    .login-box {
+      background: #fff;
+      width: 350px;
+      padding: 40px;
+      border-radius: 15px;
+      box-shadow: 0 5px 20px rgba(0, 0, 0, 0.2);
+      text-align: center;
+      animation: slideIn 1s ease forwards;
+    }
+
+    @keyframes slideIn {
+      from {
+        opacity: 0;
+        transform: translateY(-40px);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+
+    h2 {
+      margin-bottom: 20px;
+      color: #333;
+      font-weight: 700;
+    }
+
+    input {
+      width: 100%;
+      padding: 10px;
+      margin: 10px 0;
+      border: 1px solid #ccc;
+      border-radius: 8px;
+      font-size: 1rem;
+    }
+
+    button {
+      background: #00bcd4;
+      color: white;
+      border: none;
+      padding: 10px 20px;
+      border-radius: 8px;
+      font-size: 1rem;
+      font-weight: bold;
+      cursor: pointer;
+      transition: background 0.3s ease;
+    }
+
+    button:hover {
+      background: #0097a7;
+    }
+
+    .output {
+      margin-top: 20px;
+      font-weight: bold;
+      color: #007bff;
+      display: none;
+    }
+  </style>
+</head>
+<body>
+
+  <div class="login-box">
+    <h2>ISI NAMA KAMU YAA</h2>
+    <p>DI BUAT OLEH SISWA </p>
+    <p>(FARIS SMP 19 SEMARANG) </p>
+    <input type="text" id="nama" placeholder="Nama..." required>
+    <input type="text" id="kelas" placeholder="Kelas..." required>
+    <button onclick="tampilkan()">Masuk</button>
+    <div class="output" id="output"></div>
+  </div>
+
+  <script>
+    function tampilkan() {
+      const nama = document.getElementById('nama').value.trim();
+      const kelas = document.getElementById('kelas').value.trim();
+      const output = document.getElementById('output');
+
+      if (nama === "" || kelas === "") {
+        alert("Harap isi nama dan kelas terlebih dahulu!😡");
+        return;
+      }
+
+      output.style.display = 'block';
+      output.textContent = `Halo ${nama} dari kelas ${kelas}! 👋 ,Jika permainan eror wa:082197710482(faris 9d)`;
+    }
+  </script>
+
+</body>
+</html>
